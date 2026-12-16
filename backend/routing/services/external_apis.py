@@ -8,8 +8,8 @@ from .geo_utils import compute_detour_waypoint
 
 OSRM_BASE = "https://router.project-osrm.org/route/v1/driving"
 OPEN_METEO_BASE = "https://api.open-meteo.com/v1/forecast"
-MET_NO_BASE = "https://api.met.no/weatherapi/locationforecast/2.0/compact"
 OPEN_METEO_GEO_BASE = "https://geocoding-api.open-meteo.com/v1/search"
+MET_NO_BASE = "https://api.met.no/weatherapi/locationforecast/2.0/compact"
 NOMINATIM_BASE = "https://nominatim.openstreetmap.org/search"
 
 HEADERS = {"User-Agent": "SpotterTruckRouting/1.0 (https://github.com/VIVEK6480/spotter-truck-routing)"}
@@ -20,7 +20,7 @@ def geocode_suggestions(query: str, limit: int = 5) -> List[Dict[str, Any]]:
     if len(clean_q) < 2:
         return []
 
-    cache_key = f"geo:{clean_q.lower()}:{limit}"
+    cache_key = f"geo_om:{clean_q.lower()}:{limit}"
     cached = cache.get(cache_key)
     if cached is not None:
         return cached
@@ -31,15 +31,21 @@ def geocode_suggestions(query: str, limit: int = 5) -> List[Dict[str, Any]]:
             OPEN_METEO_GEO_BASE,
             params={"name": clean_q, "count": limit, "language": "en", "format": "json"},
             headers=HEADERS,
-            timeout=3,
+            timeout=4,
         )
         resp.raise_for_status()
         for item in resp.json().get("results", []):
+            if "latitude" not in item or "longitude" not in item:
+                continue
             parts = [item.get("name"), item.get("admin1"), item.get("country")]
             label = ", ".join(dict.fromkeys([p for p in parts if p]))
-            if label and "latitude" in item and "longitude" in item:
+            if label:
                 results.append(
-                    {"label": label, "lat": float(item["latitude"]), "lon": float(item["longitude"])}
+                    {
+                        "label": label,
+                        "lat": float(item["latitude"]),
+                        "lon": float(item["longitude"]),
+                    }
                 )
     except Exception:
         results = []

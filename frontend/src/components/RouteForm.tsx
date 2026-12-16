@@ -30,12 +30,6 @@ interface OpenMeteoGeoItem {
   longitude?: number;
 }
 
-interface NominatimItem {
-  display_name?: string;
-  lat?: string;
-  lon?: string;
-}
-
 const PRESETS = [
   {
     name: "Denver → Chicago",
@@ -59,85 +53,60 @@ const PRESETS = [
   },
 ];
 
-// Instant 0ms freight & metro hubs (zero network latency when matched)
 const INSTANT_HUBS: GeoPoint[] = [
   { label: "Ahmedabad, Gujarat, India", lat: 23.0225, lon: 72.5714 },
   { label: "Ara, Bihar, India", lat: 25.5546, lon: 84.6632 },
   { label: "Atlanta, Georgia, US", lat: 33.749, lon: -84.388 },
   { label: "Austin, Texas, US", lat: 30.2672, lon: -97.7431 },
   { label: "Bengaluru, Karnataka, India", lat: 12.9716, lon: 77.5946 },
-  { label: "Bhopal, Madhya Pradesh, India", lat: 23.2599, lon: 77.4126 },
   { label: "Billings, Montana, US", lat: 45.7833, lon: -108.5007 },
-  { label: "Boise, Idaho, US", lat: 43.615, lon: -116.2023 },
   { label: "Boston, Massachusetts, US", lat: 42.3601, lon: -71.0589 },
   { label: "Bozeman, Montana, US", lat: 45.677, lon: -111.0429 },
   { label: "Buffalo, New York, US", lat: 42.8864, lon: -78.8784 },
   { label: "Calgary, Alberta, Canada", lat: 51.0447, lon: -114.0719 },
-  { label: "Chandigarh, India", lat: 30.7333, lon: 76.7794 },
   { label: "Charlotte, North Carolina, US", lat: 35.2271, lon: -80.8431 },
   { label: "Chennai, Tamil Nadu, India", lat: 13.0827, lon: 80.2707 },
   { label: "Cheyenne, Wyoming, US", lat: 41.14, lon: -104.8202 },
   { label: "Chicago, Illinois, US", lat: 41.8781, lon: -87.6298 },
-  { label: "Cincinnati, Ohio, US", lat: 39.1031, lon: -84.512 },
-  { label: "Cleveland, Ohio, US", lat: 41.4993, lon: -81.6944 },
   { label: "Columbus, Ohio, US", lat: 39.9612, lon: -82.9988 },
   { label: "Dallas, Texas, US", lat: 32.7767, lon: -96.797 },
   { label: "Dehradun, Uttarakhand, India", lat: 30.3165, lon: 78.0322 },
   { label: "Delhi, India", lat: 28.6519, lon: 77.2315 },
   { label: "Denver, Colorado, US", lat: 39.7392, lon: -104.9903 },
-  { label: "Des Moines, Iowa, US", lat: 41.5868, lon: -93.625 },
   { label: "Detroit, Michigan, US", lat: 42.3314, lon: -83.0458 },
   { label: "Edinburgh, Scotland, United Kingdom", lat: 55.9533, lon: -3.1883 },
-  { label: "El Paso, Texas, US", lat: 31.7619, lon: -106.485 },
   { label: "Fargo, North Dakota, US", lat: 46.8772, lon: -96.7898 },
   { label: "Glasgow, Scotland, United Kingdom", lat: 55.8642, lon: -4.2518 },
   { label: "Houston, Texas, US", lat: 29.7604, lon: -95.3698 },
   { label: "Hyderabad, Telangana, India", lat: 17.385, lon: 78.4867 },
   { label: "Indianapolis, Indiana, US", lat: 39.7684, lon: -86.1581 },
-  { label: "Indore, Madhya Pradesh, India", lat: 22.7196, lon: 75.8577 },
   { label: "Inverness, Scotland, United Kingdom", lat: 57.4778, lon: -4.2247 },
-  { label: "Jacksonville, Florida, US", lat: 30.3322, lon: -81.6557 },
   { label: "Jaipur, Rajasthan, India", lat: 26.9124, lon: 75.7873 },
-  { label: "Kanpur, Uttar Pradesh, India", lat: 26.4499, lon: 80.3319 },
   { label: "Kansas City, Missouri, US", lat: 39.0997, lon: -94.5786 },
   { label: "Kolkata, West Bengal, India", lat: 22.5726, lon: 88.3639 },
   { label: "Las Vegas, Nevada, US", lat: 36.1699, lon: -115.1398 },
   { label: "Los Angeles, California, US", lat: 34.0522, lon: -118.2437 },
-  { label: "Louisville, Kentucky, US", lat: 38.2527, lon: -85.7585 },
   { label: "Lucknow, Uttar Pradesh, India", lat: 26.8467, lon: 80.9462 },
   { label: "Memphis, Tennessee, US", lat: 35.1495, lon: -90.049 },
   { label: "Miami, Florida, US", lat: 25.7617, lon: -80.1918 },
-  { label: "Milwaukee, Wisconsin, US", lat: 43.0389, lon: -87.9065 },
   { label: "Minneapolis, Minnesota, US", lat: 44.9778, lon: -93.265 },
   { label: "Missoula, Montana, US", lat: 46.8721, lon: -113.994 },
-  { label: "Montreal, Quebec, Canada", lat: 45.5017, lon: -73.5673 },
   { label: "Mumbai, Maharashtra, India", lat: 19.076, lon: 72.8777 },
-  { label: "Nagpur, Maharashtra, India", lat: 21.1458, lon: 79.0882 },
   { label: "Nashville, Tennessee, US", lat: 36.1627, lon: -86.7816 },
   { label: "New Delhi, Delhi, India", lat: 28.6139, lon: 77.209 },
-  { label: "New Orleans, Louisiana, US", lat: 29.9511, lon: -90.0715 },
   { label: "New York, New York, US", lat: 40.7128, lon: -74.006 },
-  { label: "Oklahoma City, Oklahoma, US", lat: 35.4676, lon: -97.5164 },
   { label: "Omaha, Nebraska, US", lat: 41.2565, lon: -95.9345 },
   { label: "Patna, Bihar, India", lat: 25.5941, lon: 85.1376 },
   { label: "Philadelphia, Pennsylvania, US", lat: 39.9526, lon: -75.1652 },
   { label: "Phoenix, Arizona, US", lat: 33.4484, lon: -112.074 },
-  { label: "Pittsburgh, Pennsylvania, US", lat: 40.4406, lon: -79.9959 },
   { label: "Portland, Oregon, US", lat: 45.5152, lon: -122.6784 },
   { label: "Pune, Maharashtra, India", lat: 18.5204, lon: 73.8567 },
-  { label: "Reno, Nevada, US", lat: 39.5296, lon: -119.8138 },
   { label: "Roorkee, Uttarakhand, India", lat: 29.8543, lon: 77.888 },
-  { label: "Sacramento, California, US", lat: 38.5816, lon: -121.4944 },
   { label: "Salt Lake City, Utah, US", lat: 40.7608, lon: -111.891 },
-  { label: "San Antonio, Texas, US", lat: 29.4241, lon: -98.4936 },
-  { label: "San Diego, California, US", lat: 32.7157, lon: -117.1611 },
   { label: "San Francisco, California, US", lat: 37.7749, lon: -122.4194 },
   { label: "Seattle, Washington, US", lat: 47.6062, lon: -122.3321 },
   { label: "St. Louis, Missouri, US", lat: 38.627, lon: -90.1994 },
-  { label: "Surat, Gujarat, India", lat: 21.1702, lon: 72.8311 },
-  { label: "Tampa, Florida, US", lat: 27.9506, lon: -82.4572 },
   { label: "Toronto, Ontario, Canada", lat: 43.6532, lon: -79.3832 },
-  { label: "Vancouver, British Columbia, Canada", lat: 49.2827, lon: -123.1207 },
 ];
 
 const PLACE_CACHE = new Map<string, GeoPoint[]>();
@@ -159,49 +128,32 @@ function matchInstantHubs(query: string): GeoPoint[] {
   return [...startsWith, ...includes].slice(0, 6);
 }
 
-async function fetchFastPlaces(query: string, externalSignal: AbortSignal): Promise<GeoPoint[]> {
+async function fetchOpenMeteoPlaces(query: string, externalSignal: AbortSignal): Promise<GeoPoint[]> {
   const timeoutCtrl = new AbortController();
   const timeoutId = setTimeout(() => timeoutCtrl.abort(), 2500);
   const onExternalAbort = () => timeoutCtrl.abort();
   externalSignal.addEventListener("abort", onExternalAbort, { once: true });
 
   try {
-    const omUrl = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(
+    const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(
       query
     )}&count=6&language=en&format=json`;
-    const resp = await fetch(omUrl, { signal: timeoutCtrl.signal });
-    if (resp.ok) {
-      const json = (await resp.json()) as { results?: OpenMeteoGeoItem[] };
-      const results: GeoPoint[] = [];
-      for (const item of json.results || []) {
-        if (typeof item.latitude !== "number" || typeof item.longitude !== "number") continue;
-        const parts = Array.from(
-          new Set([item.name, item.admin1, item.country].filter((p): p is string => Boolean(p)))
-        );
-        const label = parts.join(", ");
-        if (label) {
-          results.push({ label, lat: item.latitude, lon: item.longitude });
-        }
+    const resp = await fetch(url, { signal: timeoutCtrl.signal });
+    if (!resp.ok) return [];
+    const json = (await resp.json()) as { results?: OpenMeteoGeoItem[] };
+    const results: GeoPoint[] = [];
+
+    for (const item of json.results || []) {
+      if (typeof item.latitude !== "number" || typeof item.longitude !== "number") continue;
+      const parts = Array.from(
+        new Set([item.name, item.admin1, item.country].filter((p): p is string => Boolean(p)))
+      );
+      const label = parts.join(", ");
+      if (label) {
+        results.push({ label, lat: item.latitude, lon: item.longitude });
       }
-      if (results.length > 0) return results;
     }
-
-    const nomUrl = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(
-      query
-    )}&format=json&limit=6`;
-    const nomResp = await fetch(nomUrl, { signal: timeoutCtrl.signal });
-    if (nomResp.ok) {
-      const nomJson = (await nomResp.json()) as NominatimItem[];
-      return nomJson
-        .filter((item) => item.lat && item.lon)
-        .map((item) => ({
-          label: item.display_name || query,
-          lat: Number(item.lat),
-          lon: Number(item.lon),
-        }));
-    }
-
-    return [];
+    return results;
   } finally {
     clearTimeout(timeoutId);
     externalSignal.removeEventListener("abort", onExternalAbort);
@@ -253,7 +205,6 @@ function PlaceInput({
       return;
     }
 
-    // 1. Short-circuit immediately if any hub matches (0ms response, zero network calls)
     const instant = matchInstantHubs(clean);
     if (instant.length > 0) {
       abortRef.current?.abort();
@@ -265,7 +216,6 @@ function PlaceInput({
       return;
     }
 
-    // 2. Fast CDN geocoding via Open-Meteo + Nominatim (2.5s timeout cap)
     setSearching(true);
     const timer = setTimeout(async () => {
       abortRef.current?.abort();
@@ -273,7 +223,7 @@ function PlaceInput({
       abortRef.current = controller;
 
       try {
-        const live = await fetchFastPlaces(clean, controller.signal);
+        const live = await fetchOpenMeteoPlaces(clean, controller.signal);
         if (live.length > 0) {
           PLACE_CACHE.set(cacheKey, live);
           setOptions(live);
@@ -282,7 +232,7 @@ function PlaceInput({
           return;
         }
       } catch {
-        // Fall through to backend geocoder if client call aborted or timed out
+        // Fallback to backend geocoding
       }
 
       if (controller.signal.aborted) return;
