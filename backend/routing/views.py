@@ -91,7 +91,7 @@ def analyze_routes_view(request):
             route["checkpoints"] = cps
             all_cp_coords.extend([(cp["lat"], cp["lon"]) for cp in cps])
 
-        heatmap_coords = build_corridor_heatmap_points(routes, max_points=24)
+        heatmap_coords = build_corridor_heatmap_points(routes, max_points=36)
 
         combined_coords = all_cp_coords + heatmap_coords
         weather_by_point = fetch_batched_weather(combined_coords, forecast_days=3)

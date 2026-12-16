@@ -26,6 +26,14 @@ const RISK_NAMES: Record<number, string> = {
   5: "No Travel",
 };
 
+const HEATMAP_BASE_WEIGHT: Record<number, number> = {
+  1: 0.24,
+  2: 0.48,
+  3: 0.70,
+  4: 0.87,
+  5: 0.98,
+};
+
 export function MapView({ data, selectedRouteId, onSelectRoute }: Props) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
@@ -93,21 +101,34 @@ export function MapView({ data, selectedRouteId, onSelectRoute }: Props) {
         type: "heatmap",
         source: "heatmap-src",
         paint: {
-          "heatmap-weight": ["interpolate", ["linear"], ["get", "weight"], 0, 0.12, 1, 1],
-          "heatmap-intensity": ["interpolate", ["linear"], ["zoom"], 2, 1.0, 8, 2.0],
-          "heatmap-radius": ["interpolate", ["linear"], ["zoom"], 2, 34, 6, 62, 10, 92],
-          "heatmap-opacity": 0.72,
+          "heatmap-weight": ["get", "weight"],
+          "heatmap-intensity": ["interpolate", ["linear"], ["zoom"], 2, 1.35, 5, 1.65, 8, 2.1],
+          "heatmap-radius": ["interpolate", ["linear"], ["zoom"], 2, 38, 5, 56, 8, 84],
+          "heatmap-opacity": 0.85,
           "heatmap-color": [
             "interpolate",
             ["linear"],
             ["heatmap-density"],
             0, "rgba(0,0,0,0)",
-            0.18, "rgba(16,185,129,0.5)",
-            0.42, "rgba(250,204,21,0.75)",
-            0.64, "rgba(249,115,22,0.88)",
-            0.84, "rgba(239,68,68,0.94)",
-            1, "rgba(217,70,239,0.98)",
+            0.12, "rgba(16,185,129,0.45)",
+            0.28, "rgba(16,185,129,0.78)",
+            0.46, "rgba(250,204,21,0.88)",
+            0.66, "rgba(249,115,22,0.93)",
+            0.83, "rgba(239,68,68,0.96)",
+            0.96, "rgba(217,70,239,0.99)",
           ],
+        },
+      });
+
+      map.addLayer({
+        id: "weather-heatmap-aura",
+        type: "circle",
+        source: "heatmap-src",
+        paint: {
+          "circle-radius": ["interpolate", ["linear"], ["zoom"], 2, 15, 5, 25, 8, 38],
+          "circle-color": ["get", "color"],
+          "circle-blur": 0.72,
+          "circle-opacity": 0.58,
         },
       });
 
@@ -204,7 +225,7 @@ export function MapView({ data, selectedRouteId, onSelectRoute }: Props) {
             <div style="color:#94a3b8;margin-bottom:6px;">ETA: <strong style="color:#f8fafc">${etaLocal}</strong></div>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;background:#1e293b;padding:6px;border-radius:6px;margin-bottom:6px;">
               <div>Wind: <b>${p.wind} mph</b></div>
-              <div>Temp: <b>${p.temp}°F</b></div>
+              <div>Temp: <b>${p.temp}&deg;F</b></div>
               <div>Rain: <b>${p.rain} in/h</b></div>
               <div>Snow: <b>${p.snow} in/h</b></div>
             </div>
@@ -311,17 +332,22 @@ export function MapView({ data, selectedRouteId, onSelectRoute }: Props) {
     const map = mapRef.current;
     if (!map || !mapReady || !data) return;
 
-    map.setLayoutProperty("weather-heatmap", "visibility", showHeatmap ? "visible" : "none");
+    const vis = showHeatmap ? "visible" : "none";
+    map.setLayoutProperty("weather-heatmap", "visibility", vis);
+    map.setLayoutProperty("weather-heatmap-aura", "visibility", vis);
+
     const frame = data.heatmap.frames[forecastHour] || [];
     const features = data.heatmap.points.map(([lat, lon], idx) => {
       const cell = frame[idx] || { s: 1, w: 0, p: 0 };
-      const normalizedWeight = Math.min(
-        1,
-        (cell.s - 1) / 4 + Math.min(0.28, cell.w / 85) + Math.min(0.3, cell.p * 1.2)
-      );
+      const base = HEATMAP_BASE_WEIGHT[cell.s] ?? 0.24;
+      const subBoost = Math.min(0.11, (cell.w / 60) * 0.08 + cell.p * 0.15);
+      const normalizedWeight = Math.min(1, base + subBoost);
       return {
         type: "Feature" as const,
-        properties: { weight: normalizedWeight },
+        properties: {
+          weight: normalizedWeight,
+          color: RISK_COLORS[cell.s] || "#10b981",
+        },
         geometry: { type: "Point" as const, coordinates: [lon, lat] },
       };
     });
