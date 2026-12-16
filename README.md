@@ -3,8 +3,8 @@
 Full-stack **React + TypeScript + MapLibre GL + Django REST Framework** web application that helps truck drivers select the safest route based on **ETA-aware weather forecasts**, **load weight**, and **travel time**.
 
 ## Live Demo
-- **Frontend (Vercel):** _Add Vercel URL after deployment_
-- **Backend API (Render):** _Add Render URL after deployment_
+- **Frontend (Vercel):** https://spotter-truck-routing-zeta.vercel.app
+- **Backend API (Render):** https://spotter-truck-routing-api-am2g.onrender.com
 - **Loom Walkthrough:** _Add Loom video link after recording_
 
 ## Features

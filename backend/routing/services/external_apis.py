@@ -169,7 +169,7 @@ def fetch_batched_weather(
         return []
 
     days = min(int(forecast_days), 4)
-    grid_step = 0.18  # ~12-mile spatial grid reduces API load by ~75%
+    grid_step = 0.28  # ~19-mile spatial grid fits entire corridor in 1 request
 
     point_keys: List[Tuple[float, float]] = []
     unique_missing: List[Tuple[float, float]] = []
@@ -189,7 +189,7 @@ def fetch_batched_weather(
                 cell_map[g_key] = {}
                 unique_missing.append(g_key)
 
-    chunk_size = 25
+    chunk_size = 50
     for start in range(0, len(unique_missing), chunk_size):
         chunk = unique_missing[start : start + chunk_size]
         if start > 0:
