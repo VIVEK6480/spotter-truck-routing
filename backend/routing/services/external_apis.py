@@ -1,5 +1,6 @@
 import time
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta
 from typing import List, Dict, Any, Tuple
 import requests
 from django.core.cache import cache
@@ -7,10 +8,11 @@ from .geo_utils import compute_detour_waypoint
 
 OSRM_BASE = "https://router.project-osrm.org/route/v1/driving"
 OPEN_METEO_BASE = "https://api.open-meteo.com/v1/forecast"
+MET_NO_BASE = "https://api.met.no/weatherapi/locationforecast/2.0/compact"
 PHOTON_BASE = "https://photon.komoot.io/api/"
 NOMINATIM_BASE = "https://nominatim.openstreetmap.org/search"
 
-HEADERS = {"User-Agent": "SpotterWeatherRouting/1.0"}
+HEADERS = {"User-Agent": "SpotterTruckRouting/1.0 (https://github.com/VIVEK6480/spotter-truck-routing)"}
 
 
 def geocode_suggestions(query: str, limit: int = 5) -> List[Dict[str, Any]]:
@@ -169,6 +171,67 @@ def _parse_open_meteo_entry(entry: Dict[str, Any]) -> Dict[str, Dict[str, float]
     return mapped
 
 
+def _fetch_met_no_point(lat: float, lon: float) -> Dict[str, Dict[str, float]]:
+    try:
+        resp = requests.get(
+            MET_NO_BASE,
+            params={"lat": round(lat, 3), "lon": round(lon, 3)},
+            headers=HEADERS,
+            timeout=7,
+        )
+        resp.raise_for_status()
+        series = resp.json().get("properties", {}).get("timeseries", [])
+        raw_points: List[Tuple[datetime, Dict[str, float]]] = []
+
+        for item in series[:75]:
+            t_raw = item.get("time", "")
+            if len(t_raw) < 13:
+                continue
+            dt = datetime.strptime(t_raw[:13], "%Y-%m-%dT%H")
+            data = item.get("data", {})
+            inst = data.get("instant", {}).get("details", {})
+
+            wind_ms = float(inst.get("wind_speed", 0.0))
+            temp_c = float(inst.get("air_temperature", 10.0))
+            wind_mph = round(wind_ms * 2.23694, 1)
+            temp_f = round(temp_c * 9.0 / 5.0 + 32.0, 1)
+
+            precip_mm = 0.0
+            if "next_1_hours" in data:
+                precip_mm = float(data["next_1_hours"].get("details", {}).get("precipitation_amount", 0.0))
+            elif "next_6_hours" in data:
+                precip_mm = float(data["next_6_hours"].get("details", {}).get("precipitation_amount", 0.0)) / 6.0
+
+            precip_in = round(precip_mm / 25.4, 2)
+            snow_in = precip_in if temp_f <= 32.0 else 0.0
+            rain_in = 0.0 if temp_f <= 32.0 else precip_in
+
+            raw_points.append(
+                (
+                    dt,
+                    {
+                        "wind_mph": wind_mph,
+                        "rain_in_hr": rain_in,
+                        "snow_in_hr": snow_in,
+                        "temp_f": temp_f,
+                    },
+                )
+            )
+
+        mapped: Dict[str, Dict[str, float]] = {}
+        for idx, (dt, wx) in enumerate(raw_points):
+            mapped[dt.strftime("%Y-%m-%dT%H:00")] = wx
+            if idx + 1 < len(raw_points):
+                next_dt = raw_points[idx + 1][0]
+                gap_hours = int((next_dt - dt).total_seconds() // 3600)
+                for h in range(1, min(gap_hours, 6)):
+                    fill_dt = dt + timedelta(hours=h)
+                    mapped[fill_dt.strftime("%Y-%m-%dT%H:00")] = wx
+        return mapped
+    except Exception:
+        return {}
+
+
 def fetch_batched_weather(
     coords: List[Tuple[float, float]],
     forecast_days: int = 3,
@@ -177,7 +240,7 @@ def fetch_batched_weather(
         return []
 
     days = min(int(forecast_days), 3)
-    grid_step = 0.35  # ~24-mile spatial grid keeps entire route in 1 fast API call
+    grid_step = 0.45
 
     point_keys: List[Tuple[float, float]] = []
     unique_missing: List[Tuple[float, float]] = []
@@ -190,19 +253,17 @@ def fetch_batched_weather(
         )
         point_keys.append(g_key)
         if g_key not in cell_map:
-            cached = cache.get(f"wx3:{g_key[0]}:{g_key[1]}")
-            if cached is not None:
+            cached = cache.get(f"wx_v4:{g_key[0]}:{g_key[1]}")
+            if cached:
                 cell_map[g_key] = cached
             else:
                 cell_map[g_key] = {}
                 unique_missing.append(g_key)
 
-    chunk_size = 50
-    for start in range(0, len(unique_missing), chunk_size):
-        chunk = unique_missing[start : start + chunk_size]
+    if unique_missing:
         params = {
-            "latitude": ",".join(str(pt[0]) for pt in chunk),
-            "longitude": ",".join(str(pt[1]) for pt in chunk),
+            "latitude": ",".join(str(pt[0]) for pt in unique_missing),
+            "longitude": ",".join(str(pt[1]) for pt in unique_missing),
             "hourly": "wind_speed_10m,rain,snowfall,temperature_2m",
             "wind_speed_unit": "mph",
             "precipitation_unit": "inch",
@@ -210,25 +271,32 @@ def fetch_batched_weather(
             "timezone": "UTC",
             "forecast_days": days,
         }
-
-        for attempt in range(2):
-            try:
-                resp = requests.get(OPEN_METEO_BASE, params=params, headers=HEADERS, timeout=8)
-                if resp.status_code == 429:
-                    time.sleep(1.0)
-                    continue
-                resp.raise_for_status()
+        try:
+            resp = requests.get(OPEN_METEO_BASE, params=params, headers=HEADERS, timeout=6)
+            if resp.status_code == 200:
                 payload = resp.json()
                 entries = payload if isinstance(payload, list) else [payload]
-
-                for idx, g_key in enumerate(chunk):
+                for idx, g_key in enumerate(unique_missing):
                     if idx < len(entries):
                         parsed = _parse_open_meteo_entry(entries[idx])
-                        cell_map[g_key] = parsed
-                        cache.set(f"wx3:{g_key[0]}:{g_key[1]}", parsed, timeout=3600)
-                break
-            except Exception:
-                time.sleep(0.8)
+                        if parsed:
+                            cell_map[g_key] = parsed
+                            cache.set(f"wx_v4:{g_key[0]}:{g_key[1]}", parsed, timeout=3600)
+        except Exception:
+            pass
+
+    still_missing = [g_key for g_key in unique_missing if not cell_map.get(g_key)]
+    if still_missing:
+        with ThreadPoolExecutor(max_workers=6) as pool:
+            future_map = {
+                pool.submit(_fetch_met_no_point, g_key[0], g_key[1]): g_key
+                for g_key in still_missing
+            }
+            for fut, g_key in future_map.items():
+                parsed = fut.result()
+                if parsed:
+                    cell_map[g_key] = parsed
+                    cache.set(f"wx_v4:{g_key[0]}:{g_key[1]}", parsed, timeout=3600)
 
     fallback_hourly = next((v for v in cell_map.values() if v), {})
     return [cell_map.get(g_key) or fallback_hourly for g_key in point_keys]
