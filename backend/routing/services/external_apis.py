@@ -9,7 +9,7 @@ from .geo_utils import compute_detour_waypoint
 OSRM_BASE = "https://router.project-osrm.org/route/v1/driving"
 OPEN_METEO_BASE = "https://api.open-meteo.com/v1/forecast"
 MET_NO_BASE = "https://api.met.no/weatherapi/locationforecast/2.0/compact"
-PHOTON_BASE = "https://photon.komoot.io/api/"
+OPEN_METEO_GEO_BASE = "https://geocoding-api.open-meteo.com/v1/search"
 NOMINATIM_BASE = "https://nominatim.openstreetmap.org/search"
 
 HEADERS = {"User-Agent": "SpotterTruckRouting/1.0 (https://github.com/VIVEK6480/spotter-truck-routing)"}
@@ -28,27 +28,18 @@ def geocode_suggestions(query: str, limit: int = 5) -> List[Dict[str, Any]]:
     results: List[Dict[str, Any]] = []
     try:
         resp = requests.get(
-            PHOTON_BASE,
-            params={"q": clean_q, "limit": limit},
+            OPEN_METEO_GEO_BASE,
+            params={"name": clean_q, "count": limit, "language": "en", "format": "json"},
             headers=HEADERS,
-            timeout=5,
+            timeout=3,
         )
         resp.raise_for_status()
-        for feat in resp.json().get("features", []):
-            props = feat.get("properties", {})
-            coords = feat.get("geometry", {}).get("coordinates", [])
-            if len(coords) < 2:
-                continue
-            parts = [
-                props.get("name"),
-                props.get("city"),
-                props.get("state"),
-                props.get("country"),
-            ]
+        for item in resp.json().get("results", []):
+            parts = [item.get("name"), item.get("admin1"), item.get("country")]
             label = ", ".join(dict.fromkeys([p for p in parts if p]))
-            if label:
+            if label and "latitude" in item and "longitude" in item:
                 results.append(
-                    {"label": label, "lat": float(coords[1]), "lon": float(coords[0])}
+                    {"label": label, "lat": float(item["latitude"]), "lon": float(item["longitude"])}
                 )
     except Exception:
         results = []
