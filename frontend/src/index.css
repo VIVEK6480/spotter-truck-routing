@@ -5,26 +5,74 @@
 html, body, #root {
   height: 100%;
   margin: 0;
-  background-color: #090d16;
+  background-color: #060911;
   color: #f1f5f9;
-  font-family: Inter, system-ui, -apple-system, sans-serif;
+  font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  -webkit-font-smoothing: antialiased;
 }
 
+/* Custom sleek scrollbar for floating HUD */
+::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.22);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.4);
+}
+
+/* Custom telemetry range scrubber */
+input[type="range"].telemetry-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  background: rgba(30, 41, 59, 0.9);
+  height: 6px;
+  border-radius: 9999px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+input[type="range"].telemetry-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  background: #38bdf8;
+  border: 2px solid #060911;
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.85);
+  cursor: pointer;
+  transition: transform 0.15s ease;
+}
+input[type="range"].telemetry-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.18);
+}
+
+/* MapLibre Glassmorphic Dark Popup */
 .maplibregl-popup-content {
-  background: #0f172a !important;
+  background: rgba(10, 15, 28, 0.94) !important;
+  backdrop-filter: blur(16px) !important;
   color: #f8fafc !important;
-  border: 1px solid #334155 !important;
-  border-radius: 10px !important;
-  padding: 12px !important;
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.65) !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  border-radius: 14px !important;
+  padding: 13px !important;
+  box-shadow: 0 20px 45px rgba(0, 0, 0, 0.78) !important;
 }
 
 .maplibregl-popup-tip {
-  border-top-color: #0f172a !important;
+  border-top-color: rgba(10, 15, 28, 0.94) !important;
 }
 
 .maplibregl-popup-close-button {
   color: #94a3b8 !important;
   font-size: 16px !important;
-  padding: 2px 6px !important;
+  padding: 4px 8px !important;
+}
+.maplibregl-popup-close-button:hover {
+  color: #ffffff !important;
+  background: transparent !important;
 }
