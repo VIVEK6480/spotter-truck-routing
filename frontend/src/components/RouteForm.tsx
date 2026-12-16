@@ -57,7 +57,7 @@ const PRESETS = [
   },
 ];
 
-// Instant 0ms freight corridor hubs for immediate first-keystroke response
+// Instant 0ms freight corridor hubs (skips external network call when matched)
 const INSTANT_HUBS: GeoPoint[] = [
   { label: "Atlanta, Georgia, US", lat: 33.749, lon: -84.388 },
   { label: "Austin, Texas, US", lat: 30.2672, lon: -97.7431 },
@@ -133,23 +133,7 @@ function matchInstantHubs(query: string): GeoPoint[] {
       includes.push(hub);
     }
   }
-  return [...startsWith, ...includes].slice(0, 5);
-}
-
-function mergePlaces(primary: GeoPoint[], secondary: GeoPoint[]): GeoPoint[] {
-  const merged: GeoPoint[] = [...primary];
-  for (const item of secondary) {
-    const isDup = merged.some(
-      (existing) =>
-        existing.label.toLowerCase() === item.label.toLowerCase() ||
-        (Math.abs(existing.lat - item.lat) < 0.08 && Math.abs(existing.lon - item.lon) < 0.08)
-    );
-    if (!isDup) {
-      merged.push(item);
-    }
-    if (merged.length >= 6) break;
-  }
-  return merged;
+  return [...startsWith, ...includes].slice(0, 6);
 }
 
 async function fetchFastPlaces(query: string, signal: AbortSignal): Promise<GeoPoint[]> {
@@ -225,15 +209,19 @@ function PlaceInput({
       return;
     }
 
-    // 1. Show instant local matches immediately (0ms)
+    // 1. Short-circuit immediately if any hub matches (0ms response, zero extra network calls)
     const instant = matchInstantHubs(clean);
     if (instant.length > 0) {
+      abortRef.current?.abort();
+      PLACE_CACHE.set(cacheKey, instant);
       setOptions(instant);
       setOpen(true);
+      setSearching(false);
       setActiveIndex(0);
+      return;
     }
 
-    // 2. Fetch live global results directly from Photon with fast 130ms debounce
+    // 2. Query Photon directly only for towns/cities not in instant hub index
     setSearching(true);
     const timer = setTimeout(async () => {
       abortRef.current?.abort();
@@ -242,31 +230,32 @@ function PlaceInput({
 
       try {
         const live = await fetchFastPlaces(clean, controller.signal);
-        const combined = mergePlaces(instant, live);
-        PLACE_CACHE.set(cacheKey, combined);
-        setOptions(combined);
-        setOpen(combined.length > 0);
-        setActiveIndex(combined.length > 0 ? 0 : -1);
+        if (live.length > 0) {
+          PLACE_CACHE.set(cacheKey, live);
+        }
+        setOptions(live);
+        setOpen(live.length > 0);
+        setActiveIndex(live.length > 0 ? 0 : -1);
       } catch (err: unknown) {
         if ((err as { name?: string })?.name === "AbortError") return;
         try {
           const fallback = await searchPlaces(clean);
-          const combined = mergePlaces(instant, fallback);
-          if (combined.length > 0) {
-            PLACE_CACHE.set(cacheKey, combined);
+          if (fallback.length > 0) {
+            PLACE_CACHE.set(cacheKey, fallback);
           }
-          setOptions(combined);
-          setOpen(combined.length > 0);
-          setActiveIndex(combined.length > 0 ? 0 : -1);
+          setOptions(fallback);
+          setOpen(fallback.length > 0);
+          setActiveIndex(fallback.length > 0 ? 0 : -1);
         } catch {
-          // Keep instant matches if network fails
+          setOptions([]);
+          setOpen(false);
         }
       } finally {
         if (!controller.signal.aborted) {
           setSearching(false);
         }
       }
-    }, 130);
+    }, 220);
 
     return () => {
       clearTimeout(timer);
