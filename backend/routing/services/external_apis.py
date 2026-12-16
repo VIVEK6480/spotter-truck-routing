@@ -1,4 +1,5 @@
 import time
+from concurrent.futures import ThreadPoolExecutor
 from typing import List, Dict, Any, Tuple
 import requests
 from django.core.cache import cache
@@ -28,7 +29,7 @@ def geocode_suggestions(query: str, limit: int = 5) -> List[Dict[str, Any]]:
             PHOTON_BASE,
             params={"q": clean_q, "limit": limit},
             headers=HEADERS,
-            timeout=6,
+            timeout=5,
         )
         resp.raise_for_status()
         for feat in resp.json().get("features", []):
@@ -56,7 +57,7 @@ def geocode_suggestions(query: str, limit: int = 5) -> List[Dict[str, Any]]:
                 NOMINATIM_BASE,
                 params={"q": clean_q, "format": "json", "limit": limit},
                 headers=HEADERS,
-                timeout=6,
+                timeout=5,
             )
             resp.raise_for_status()
             for item in resp.json():
@@ -78,11 +79,11 @@ def geocode_suggestions(query: str, limit: int = 5) -> List[Dict[str, Any]]:
 def _query_osrm(waypoints: List[Tuple[float, float]], alternatives: bool = False) -> List[Dict[str, Any]]:
     coord_str = ";".join(f"{lon},{lat}" for lat, lon in waypoints)
     params = {
-        "overview": "full",
+        "overview": "simplified",
         "geometries": "geojson",
         "alternatives": "true" if alternatives else "false",
     }
-    resp = requests.get(f"{OSRM_BASE}/{coord_str}", params=params, headers=HEADERS, timeout=12)
+    resp = requests.get(f"{OSRM_BASE}/{coord_str}", params=params, headers=HEADERS, timeout=8)
     resp.raise_for_status()
     data = resp.json()
     if data.get("code") != "Ok":
@@ -94,7 +95,7 @@ def fetch_three_routes(
     origin: Tuple[float, float],
     dest: Tuple[float, float],
 ) -> List[Dict[str, Any]]:
-    cache_key = f"routes:{origin[0]:.4f},{origin[1]:.4f}:{dest[0]:.4f},{dest[1]:.4f}"
+    cache_key = f"routes_v2:{origin[0]:.4f},{origin[1]:.4f}:{dest[0]:.4f},{dest[1]:.4f}"
     cached = cache.get(cache_key)
     if cached is not None:
         return cached
@@ -102,22 +103,29 @@ def fetch_three_routes(
     raw_routes = _query_osrm([origin, dest], alternatives=True)
 
     if len(raw_routes) < 3:
-        for direction, frac in [(1, 0.14), (-1, 0.14), (1, 0.22)]:
-            if len(raw_routes) >= 3:
-                break
-            wp = compute_detour_waypoint(origin, dest, direction=direction, offset_fraction=frac)
-            try:
-                detour_routes = _query_osrm([origin, wp, dest], alternatives=False)
-                for dr in detour_routes:
-                    is_dup = any(
-                        abs(dr["distance"] - existing["distance"]) < existing["distance"] * 0.015
-                        for existing in raw_routes
-                    )
-                    if not is_dup:
-                        raw_routes.append(dr)
-                        break
-            except Exception:
-                continue
+        detour_wps = [
+            compute_detour_waypoint(origin, dest, direction=1, offset_fraction=0.14),
+            compute_detour_waypoint(origin, dest, direction=-1, offset_fraction=0.14),
+        ]
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            futures = [
+                pool.submit(_query_osrm, [origin, wp, dest], False)
+                for wp in detour_wps
+            ]
+            for fut in futures:
+                if len(raw_routes) >= 3:
+                    break
+                try:
+                    for dr in fut.result():
+                        is_dup = any(
+                            abs(dr["distance"] - existing["distance"]) < existing["distance"] * 0.015
+                            for existing in raw_routes
+                        )
+                        if not is_dup:
+                            raw_routes.append(dr)
+                            break
+                except Exception:
+                    continue
 
     names = ["Route A (Primary)", "Route B (Alternate)", "Route C (Corridor Alt)"]
     formatted: List[Dict[str, Any]] = []
@@ -163,13 +171,13 @@ def _parse_open_meteo_entry(entry: Dict[str, Any]) -> Dict[str, Dict[str, float]
 
 def fetch_batched_weather(
     coords: List[Tuple[float, float]],
-    forecast_days: int = 4,
+    forecast_days: int = 3,
 ) -> List[Dict[str, Dict[str, float]]]:
     if not coords:
         return []
 
-    days = min(int(forecast_days), 4)
-    grid_step = 0.28  # ~19-mile spatial grid fits entire corridor in 1 request
+    days = min(int(forecast_days), 3)
+    grid_step = 0.35  # ~24-mile spatial grid keeps entire route in 1 fast API call
 
     point_keys: List[Tuple[float, float]] = []
     unique_missing: List[Tuple[float, float]] = []
@@ -182,7 +190,7 @@ def fetch_batched_weather(
         )
         point_keys.append(g_key)
         if g_key not in cell_map:
-            cached = cache.get(f"wx4:{g_key[0]}:{g_key[1]}")
+            cached = cache.get(f"wx3:{g_key[0]}:{g_key[1]}")
             if cached is not None:
                 cell_map[g_key] = cached
             else:
@@ -192,9 +200,6 @@ def fetch_batched_weather(
     chunk_size = 50
     for start in range(0, len(unique_missing), chunk_size):
         chunk = unique_missing[start : start + chunk_size]
-        if start > 0:
-            time.sleep(0.35)
-
         params = {
             "latitude": ",".join(str(pt[0]) for pt in chunk),
             "longitude": ",".join(str(pt[1]) for pt in chunk),
@@ -206,11 +211,11 @@ def fetch_batched_weather(
             "forecast_days": days,
         }
 
-        for attempt in range(3):
+        for attempt in range(2):
             try:
-                resp = requests.get(OPEN_METEO_BASE, params=params, headers=HEADERS, timeout=12)
+                resp = requests.get(OPEN_METEO_BASE, params=params, headers=HEADERS, timeout=8)
                 if resp.status_code == 429:
-                    time.sleep(1.5 * (attempt + 1))
+                    time.sleep(1.0)
                     continue
                 resp.raise_for_status()
                 payload = resp.json()
@@ -220,10 +225,10 @@ def fetch_batched_weather(
                     if idx < len(entries):
                         parsed = _parse_open_meteo_entry(entries[idx])
                         cell_map[g_key] = parsed
-                        cache.set(f"wx4:{g_key[0]}:{g_key[1]}", parsed, timeout=2700)
+                        cache.set(f"wx3:{g_key[0]}:{g_key[1]}", parsed, timeout=3600)
                 break
             except Exception:
-                time.sleep(1.2 * (attempt + 1))
+                time.sleep(0.8)
 
     fallback_hourly = next((v for v in cell_map.values() if v), {})
     return [cell_map.get(g_key) or fallback_hourly for g_key in point_keys]
