@@ -5,7 +5,7 @@ Full-stack **React + TypeScript + MapLibre GL + Django REST Framework** web appl
 ## Live Demo
 - **Frontend (Vercel):** https://spotter-truck-routing-zeta.vercel.app
 - **Backend API (Render):** https://spotter-truck-routing-api-am2g.onrender.com
-- **Loom Walkthrough:** [https://www.loom.com/share/b3b514164b854a63aca182fe4b7270f9](https://www.loom.com/share/b3b514164b854a63aca182fe4b7270f9)
+- **Loom Walkthrough:** https://www.loom.com/share/b3b514164b854a63aca182fe4b7270f9
 
 ## Features
 - **3 Route Options:** Fetches driving alternatives from OSRM with perpendicular corridor detour fallbacks when fewer than 3 native routes exist.
